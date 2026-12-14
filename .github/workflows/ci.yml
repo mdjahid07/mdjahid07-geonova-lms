@@ -1,0 +1,48 @@
+name: GeoNova checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  lms:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: geonova
+          POSTGRES_PASSWORD: geonova
+          POSTGRES_DB: geonova
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U geonova" --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+    env:
+      DATABASE_URL: postgresql://geonova:geonova@localhost:5432/geonova?schema=lms
+      JWT_PRIVATE_KEY_PATH: ../../keys/jwt-private.pem
+      JWT_PUBLIC_KEY_PATH: ../../keys/jwt-public.pem
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22, cache: pnpm}
+      - run: pnpm install --frozen-lockfile
+      - run: bash infra/scripts/gen-keys.sh
+      - run: pnpm --filter @geonova/utils build
+      - run: pnpm --filter @geonova/api db:generate
+      - run: pnpm --filter @geonova/api db:migrate
+      - run: SEED_ADMIN_PASSWORD=$(openssl rand -hex 24) pnpm --filter @geonova/api db:seed
+      - run: pnpm --filter @geonova/api build
+      - run: pnpm --filter @geonova/api test --runInBand
+      - run: pnpm --filter @geonova/api test:e2e --runInBand
+      - run: pnpm --filter @geonova/web build
+      - run: python3 setup.py && docker compose config --quiet
+  geo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -r apps/geo-worker/requirements.txt
+      - run: cd apps/geo-worker && python -m unittest -v
