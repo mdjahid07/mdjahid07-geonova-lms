@@ -1,3 +1,4 @@
+import {Type} from 'class-transformer';
 import { PartialType } from '@nestjs/swagger';
 import {
   IsArray,
@@ -91,9 +92,9 @@ export class CourseQueryDto {
   @IsOptional() @IsString() category?: string;
   @IsOptional() @IsEnum(CourseLevelDto) level?: CourseLevelDto;
   @IsOptional() @IsEnum(CourseModeDto) mode?: CourseModeDto;
-  @IsOptional() @IsInt() @Min(0) priceMax?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) priceMax?: number;
   @IsOptional() @IsString() q?: string;
   @IsOptional() @IsString() sort?: 'popular' | 'newest' | 'rating' | 'price';
-  @IsOptional() @IsInt() @Min(1) page?: number;
-  @IsOptional() @IsInt() @Min(1) @Max(50) limit?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) page?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(50) limit?: number;
 }

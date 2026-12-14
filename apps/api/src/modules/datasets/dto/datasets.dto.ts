@@ -1,3 +1,4 @@
+import {Type} from 'class-transformer';
 import {
   IsBoolean,
   IsEnum,
@@ -62,10 +63,10 @@ export class DatasetQueryDto {
   @IsOptional() @IsEnum(DatasetKindDto) kind?: DatasetKindDto;
   @IsOptional() @IsEnum(DatasetFormatDto) format?: DatasetFormatDto;
   @IsOptional() @IsString() courseId?: string;
-  @IsOptional() @IsInt() epsg?: number;
+  @IsOptional() @Type(() => Number) @IsInt() epsg?: number;
   @IsOptional() @IsString() q?: string;
   /** bbox as "minLng,minLat,maxLng,maxLat" (EPSG:4326). */
   @IsOptional() @IsString() bbox?: string;
-  @IsOptional() @IsInt() @Min(1) page?: number;
-  @IsOptional() @IsInt() @Min(1) limit?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) page?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) limit?: number;
 }
