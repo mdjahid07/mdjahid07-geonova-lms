@@ -1,0 +1,6 @@
+{% extends 'base.html' %}{% block body %}
+<div class="actions"><a href="/dashboard/">My dashboard</a><form action="/logout/" method="post">{% csrf_token %}<button class="line">Sign out</button></form></div>
+<h2>Teaching assignments</h2><div class="stack">
+{% for course in courses %}<article><small>{{ course.mode }} · {{ course.duration }}</small><h3>{{ course.title }}</h3><a href="/teach/{{ course.pk }}/">Manage lessons, attendance & grading →</a></article>
+{% empty %}<p>No courses assigned. Contact the institute administrator to request a teaching assignment.</p>{% endfor %}
+</div>{% endblock %}

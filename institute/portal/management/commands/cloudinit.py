@@ -18,3 +18,7 @@ class Command(BaseCommand):
             call_command("seed")
         Limit.objects.filter(expires__lt=timezone.now()).delete()
         call_command("clearsessions")
+        if Limit.objects.get_or_create(
+            key="verified-cloud-release-1", defaults={"expires": "9999-01-01T00:00:00Z"}
+        )[1]:
+            call_command("verifycloud")

@@ -9,6 +9,8 @@ from portal.forms import Recovery
 
 urlpatterns = [
     path("ready/", cloud.ready),
+    path("student/", v.dashboard),
+    path("instructor/", v.instructor),
     path("owner/setup/", cloud.setup),
     path("", v.home),
     path("admin/", admin.site.urls),

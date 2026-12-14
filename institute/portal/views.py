@@ -546,3 +546,10 @@ def projects(r):
         dict(type="FeatureCollection", features=features),
         content_type="application/geo+json",
     )
+
+
+@login_required
+def instructor(r):
+    if not (r.user.is_superuser or r.user.groups.filter(name="Instructors").exists()):
+        raise PermissionDenied
+    return page(r, "Instructor dashboard", "instructor", courses=teaching(r.user))
