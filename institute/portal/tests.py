@@ -317,3 +317,44 @@ class Flow(TestCase):
         item.published = True
         item.save()
         self.assertEqual(features()[0]["geometry"]["coordinates"], [78, 22])
+
+
+@override_settings(FIRST_ADMIN_TOKEN="A" * 55, EMAIL_READY=False)
+class CloudTest(TestCase):
+    def test_bootstrap(self):
+        url = "/owner/setup/"
+        data = dict(
+            username="owner",
+            password1="ZXc-Root123??!",
+            password2="ZXc-Root123??!",
+            token="bad",
+        )
+        self.client.post(url, data)
+        self.assertFalse(User.objects.exists())
+        data["token"] = "A" * 55
+        self.assertEqual(self.client.post(url, data).status_code, 302)
+        self.assertTrue(User.objects.get().is_superuser)
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.assertContains(self.client.get("/register/"), "paused")
+        self.assertEqual(self.client.get("/ready/").status_code, 200)
+
+    def test_cloud_storage(self):
+        from portal.storage import DatabaseStorage
+        from django.core.files.base import ContentFile
+
+        store = DatabaseStorage()
+        key = store.save("test.pdf", ContentFile(b"hello"))
+        self.assertEqual(store.open(key).read(), b"hello")
+        self.assertRaises(ValueError, store.url, key)
+
+    @override_settings(
+        PROD=True,
+        LIVE_PAYMENTS=False,
+        RZ_KEY="rzp_live_example",
+        RZ_SECRET="s",
+        RZ_HOOK="h",
+    )
+    def test_checkout_locked(self):
+        from portal.payments import enabled
+
+        self.assertFalse(enabled())

@@ -8,6 +8,10 @@ from portal.models import Mail, Limit
 
 class Command(BaseCommand):
     def handle(self, **kw):
+        from django.conf import settings
+
+        if not settings.EMAIL_READY:
+            return
         Limit.objects.filter(expires__lt=timezone.now()).delete()
         for _ in range(100):
             with transaction.atomic():

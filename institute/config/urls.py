@@ -1,3 +1,4 @@
+from portal import cloud
 from portal.auth import SignIn
 from django.contrib import admin
 from django.contrib.auth import views as auth
@@ -7,6 +8,8 @@ from portal import views as v, payments as p
 from portal.forms import Recovery
 
 urlpatterns = [
+    path("ready/", cloud.ready),
+    path("owner/setup/", cloud.setup),
     path("", v.home),
     path("admin/", admin.site.urls),
     path(

@@ -12,7 +12,16 @@ from .views import get, page, notify
 
 
 def enabled():
-    return bool(cfg.RZ_KEY and cfg.RZ_SECRET and cfg.RZ_HOOK)
+    return bool(
+        cfg.RZ_KEY
+        and cfg.RZ_SECRET
+        and cfg.RZ_HOOK
+        and (
+            not cfg.PROD
+            or cfg.RZ_KEY.startswith("rzp_test_")
+            or (cfg.LIVE_PAYMENTS and cfg.RZ_KEY.startswith("rzp_live_"))
+        )
+    )
 
 
 def valid(secret, data, signature):

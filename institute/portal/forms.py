@@ -48,7 +48,9 @@ def pdf(f):
             or not f.name.lower().endswith(".pdf")
             or f.read(5) != b"%PDF-"
         ):
-            raise forms.ValidationError("Upload a PDF up to 5 MB.")
+            raise forms.ValidationError(
+                "Upload a PDF up to 5 MB and 10 pages. Stored as an image-only copy."
+            )
         f.seek(0)
         data = f.read()
         if b"%%EOF" not in data[-1024:] or re.search(
@@ -58,6 +60,29 @@ def pdf(f):
                 "Upload a plain PDF without scripts or attachments."
             )
         f.seek(0)
+        if settings.CLOUD_RENDER:
+            import subprocess, sys, tempfile
+            from django.core.files.base import ContentFile
+
+            try:
+                with tempfile.TemporaryDirectory() as tmp:
+                    clean = subprocess.run(
+                        [sys.executable, "-I", str(settings.BASE_DIR / "cloud/pdf.py")],
+                        cwd=tmp,
+                        env={"PATH": "/usr/bin:/bin", "HOME": tmp},
+                        input=data,
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.DEVNULL,
+                        check=True,
+                        timeout=16,
+                    ).stdout
+                    if not clean.startswith(b"%PDF-") or len(clean) > 5242880:
+                        raise ValueError
+                    return ContentFile(clean, name="document.pdf")
+            except (OSError, ValueError, subprocess.SubprocessError):
+                raise forms.ValidationError(
+                    "Use an unencrypted PDF with up to 10 pages and 5 MB."
+                )
         if settings.PROD or settings.SCAN_UPLOADS:
             import socket, struct
 
@@ -87,7 +112,7 @@ class Apply(forms.ModelForm):
     )
     document = forms.FileField(
         required=False,
-        help_text="Optional qualification record, PDF up to 5 MB. Omit government ID and financial details.",
+        help_text="Optional qualification record, PDF up to 5 MB and 10 pages. Stored as an image-only copy. Omit government ID and financial details.",
     )
     consent = forms.BooleanField(
         label="I confirm the application details and consent to review."
@@ -98,6 +123,11 @@ class Apply(forms.ModelForm):
 
 
 class Submission(forms.ModelForm):
+    file = forms.FileField(
+        required=False,
+        help_text="PDF up to 5 MB and 10 pages. Stored as an image-only copy.",
+    )
+
     class Meta:
         model = Work
         fields = ["answer", "file"]

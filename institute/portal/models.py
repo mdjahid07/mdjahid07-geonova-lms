@@ -227,3 +227,9 @@ def progress(app):
 
 class PendingVerification(m.Model):
     user = m.OneToOneField(User, on_delete=m.CASCADE)
+
+
+class PrivateDocument(m.Model):
+    name = m.CharField(primary_key=True, max_length=150)
+    payload = m.BinaryField()
+    created = m.DateTimeField(auto_now_add=True)

@@ -99,7 +99,15 @@ DEBUG = not PROD
 SECRET_KEY = (
     os.environ["SECRET_KEY"] if PROD else env("SECRET_KEY", "local-development-only")
 )
-DOMAIN = os.environ["DOMAIN"] if PROD else "localhost"
+CLOUD_RENDER = env("CLOUD_RENDER") == "1"
+DOMAIN = (
+    (os.environ["RENDER_EXTERNAL_HOSTNAME"] if CLOUD_RENDER else os.environ["DOMAIN"])
+    if PROD
+    else "localhost"
+)
+FIRST_ADMIN_TOKEN = env("FIRST_ADMIN_TOKEN", "") if PROD else ""
+EMAIL_READY = bool(env("SMTP_PASSWORD")) or not PROD
+LIVE_PAYMENTS = env("LIVE_PAYMENTS") == "1"
 ORIGIN = "https://" + DOMAIN if PROD else env("ORIGIN", "http://localhost:8000")
 ALLOWED_HOSTS = [DOMAIN] if PROD else ["localhost", "127.0.0.1", "testserver"]
 INSTALLED_APPS += ["axes", "portal"]
@@ -115,7 +123,7 @@ AXES_LOCKOUT_PARAMETERS = [["username", "ip_address"]]
 TEMPLATES[0]["DIRS"] = [BASE_DIR / "templates"]
 STATICFILES_DIRS = [BASE_DIR / "assets"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
-MEDIA_ROOT = BASE_DIR / "private"
+MEDIA_ROOT = Path("/data/documents") if CLOUD_RENDER else BASE_DIR / "private"
 TIME_ZONE = "Asia/Kolkata"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LOGIN_URL = "/login/"
@@ -125,7 +133,9 @@ SESSION_COOKIE_AGE = 36000
 PASSWORD_RESET_TIMEOUT = 3600
 DEFAULT_FROM_EMAIL = "geonovaanalytics@gmail.com"
 EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
-if env("SMTP_PASSWORD") or PROD:
+if PROD:
+    EMAIL_BACKEND = "django.core.mail.backends.dummy.EmailBackend"
+if env("SMTP_PASSWORD"):
     EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
     EMAIL_HOST = "smtp.gmail.com"
     EMAIL_PORT = 587
@@ -141,7 +151,7 @@ if PROD or env("PGHOST"):
             HOST=env("PGHOST", "db"),
             PORT=env("PGPORT", "5432"),
             USER=env("PGUSER", "geonova"),
-            PASSWORD=os.environ["PGPASSWORD"],
+            PASSWORD=env("PGPASSWORD"),
             CONN_MAX_AGE=60,
             CONN_HEALTH_CHECKS=True,
         )
@@ -152,9 +162,43 @@ if PROD:
     SECURE_HSTS_SECONDS = 31536000
     SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = True
     AXES_IPWARE_META_PRECEDENCE_ORDER = ("HTTP_X_REAL_IP",)
-    if len(SECRET_KEY) < 50 or not EMAIL_HOST_PASSWORD or not env("PGPASSWORD"):
+    if len(SECRET_KEY) < 50 or not DOMAIN or not (CLOUD_RENDER or env("PGPASSWORD")):
         raise ValueError("Missing production secrets")
 RZ_KEY = env("RAZORPAY_KEY_ID", "")
 RZ_SECRET = env("RAZORPAY_KEY_SECRET", "")
 RZ_HOOK = env("RAZORPAY_WEBHOOK_SECRET", "")
 SCAN_UPLOADS = env("SCAN_UPLOADS") == "1"
+
+if CLOUD_RENDER:
+    from urllib.parse import urlsplit, unquote
+
+    uri = urlsplit(os.environ["DATABASE_URL"])
+    DATABASES["default"].update(
+        NAME=uri.path.lstrip("/"),
+        USER=unquote(uri.username),
+        PASSWORD=unquote(uri.password),
+        HOST=uri.hostname,
+        PORT=uri.port or 5432,
+        CONN_MAX_AGE=0,
+        OPTIONS={
+            "sslmode": "verify-full",
+            "sslrootcert": "/etc/ssl/certs/ca-certificates.crt",
+            "connect_timeout": 15,
+        },
+    )
+    STORAGES = {
+        "default": {"BACKEND": "portal.storage.DatabaseStorage"},
+        "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
+    }
+    EMAIL_READY = all(
+        env(k)
+        for k in ("GMAIL_CLIENT_ID", "GMAIL_CLIENT_SECRET", "GMAIL_REFRESH_TOKEN")
+    )
+    EMAIL_BACKEND = (
+        "portal.gmail.Gmail"
+        if EMAIL_READY
+        else "django.core.mail.backends.dummy.EmailBackend"
+    )
+    FILE_UPLOAD_PERMISSIONS = 0o600
+    FILE_UPLOAD_MAX_MEMORY_SIZE = 1024 * 1024
+    DATA_UPLOAD_MAX_NUMBER_FILES = 1

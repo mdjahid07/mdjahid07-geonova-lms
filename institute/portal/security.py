@@ -12,6 +12,14 @@ class Headers:
         self.get_response = get_response
 
     def __call__(self, r):
+        if not settings.EMAIL_READY and r.path in ("/register/", "/reset/", "/resend/"):
+            from .views import page
+
+            return page(
+                r,
+                "Email service pending",
+                note="Self-service registration and recovery are paused. Contact geonovaanalytics@gmail.com for assistance with access.",
+            )
         if r.method == "POST" and r.path != "/gateway/":
             ip = (
                 r.META.get("HTTP_X_REAL_IP")
