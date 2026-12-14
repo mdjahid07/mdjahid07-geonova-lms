@@ -1,0 +1,7 @@
+{
+  "name": "@geonova/utils",
+  "version": "1.0.0",
+  "private": true,
+  "main": "dist/index.js", "scripts": {"build":"tsc src/index.ts --target ES2022 --module commonjs --outDir dist --skipLibCheck"},
+  "types": "src/index.ts"
+}

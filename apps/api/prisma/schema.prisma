@@ -1,0 +1,1094 @@
+// GeoNova LMS — Prisma schema (application/client layer).
+//
+// The CANONICAL database definition is the raw PostGIS SQL in
+// prisma/migrations/0001_init/migration.sql (applied via `prisma migrate deploy`).
+// This schema mirrors the tables the API queries. PostGIS geometry columns are
+// declared `Unsupported(...)` — read/write them through raw SQL in the spatial
+// repositories (datasets, analytics). Models are added phase by phase.
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["multiSchema", "postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  schemas    = ["lms"]
+  extensions = [postgis, pgcrypto, pg_trgm, btree_gin]
+}
+
+// ---------- enums ----------
+enum UserStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  DELETED
+
+  @@map("user_status")
+  @@schema("lms")
+}
+
+enum AuthProvider {
+  LOCAL
+  GOOGLE
+  LINKEDIN
+  SAML
+
+  @@map("auth_provider")
+  @@schema("lms")
+}
+
+// ---------- identity ----------
+model User {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email           String    @unique
+  emailVerifiedAt DateTime? @map("email_verified_at") @db.Timestamptz(6)
+  passwordHash    String?   @map("password_hash")
+  fullName        String    @map("full_name")
+  phone           String?
+  phoneVerifiedAt DateTime? @map("phone_verified_at") @db.Timestamptz(6)
+  avatarUrl       String?   @map("avatar_url")
+  bio             String?
+  country         String?   @default("IN") @db.Char(2)
+  state           String?
+  city            String?
+  // location GEOMETRY(Point,4326) — accessed via raw SQL
+  location        Unsupported("geometry(Point, 4326)")?
+  timezone        String?   @default("Asia/Kolkata")
+  locale          String?   @default("en-IN")
+  status          UserStatus @default(PENDING)
+  mfaSecret       String?   @map("mfa_secret")
+  mfaEnabled      Boolean   @default(false) @map("mfa_enabled")
+  lastLoginAt     DateTime? @map("last_login_at") @db.Timestamptz(6)
+  orgId           String?   @map("org_id") @db.Uuid
+  referralCode    String?   @unique @map("referral_code")
+  referredBy      String?   @map("referred_by") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  identities    UserIdentity[]
+  roles         UserRole[]     @relation("UserRoles")
+  refreshTokens RefreshToken[]
+  org           Organization?  @relation(fields: [orgId], references: [id])
+  instructor    InstructorProfile?
+  ownedCourses  Course[]           @relation("CourseOwner")
+  coInstructing CourseInstructor[]
+  reviews       Review[]
+
+  @@map("users")
+  @@schema("lms")
+}
+
+model UserIdentity {
+  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String       @map("user_id") @db.Uuid
+  provider    AuthProvider
+  providerUid String       @map("provider_uid")
+  rawProfile  Json?        @map("raw_profile")
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerUid])
+  @@map("user_identities")
+  @@schema("lms")
+}
+
+model Role {
+  id          Int              @id @default(autoincrement()) @db.SmallInt
+  code        String           @unique
+  name        String
+  description String?
+  permissions RolePermission[]
+  users       UserRole[]
+
+  @@map("roles")
+  @@schema("lms")
+}
+
+model Permission {
+  id     Int              @id @default(autoincrement())
+  code   String           @unique
+  domain String
+  roles  RolePermission[]
+
+  @@map("permissions")
+  @@schema("lms")
+}
+
+model RolePermission {
+  roleId       Int @map("role_id") @db.SmallInt
+  permissionId Int @map("permission_id")
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+  @@schema("lms")
+}
+
+model UserRole {
+  userId    String   @map("user_id") @db.Uuid
+  roleId    Int      @map("role_id") @db.SmallInt
+  scopeId   String?  @map("scope_id") @db.Uuid
+  grantedBy String?  @map("granted_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation("UserRoles", fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+  @@schema("lms")
+}
+
+model RefreshToken {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @map("token_hash")
+  familyId  String    @map("family_id") @db.Uuid
+  userAgent String?   @map("user_agent")
+  ip        String?   @db.Inet
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("refresh_tokens")
+  @@schema("lms")
+}
+
+model Organization {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name          String
+  type          String
+  gstin         String?
+  billingEmail  String?   @map("billing_email")
+  seatsTotal    Int       @default(0) @map("seats_total")
+  seatsUsed     Int       @default(0) @map("seats_used")
+  contractStart DateTime? @map("contract_start") @db.Date
+  contractEnd   DateTime? @map("contract_end") @db.Date
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  members User[]
+
+  @@map("organizations")
+  @@schema("lms")
+}
+
+model InstructorProfile {
+  userId          String   @id @map("user_id") @db.Uuid
+  headline        String?
+  expertise       String[]
+  qualifications  String?
+  experienceYrs   Int?     @map("experience_yrs")
+  linkedinUrl     String?  @map("linkedin_url")
+  scholarUrl      String?  @map("scholar_url")
+  ratingAvg       Decimal? @default(0) @map("rating_avg") @db.Decimal(3, 2)
+  studentsCount   Int?     @default(0) @map("students_count")
+  revenueSharePct Decimal? @default(0) @map("revenue_share_pct") @db.Decimal(5, 2)
+  payoutDetails   Json?    @map("payout_details")
+  isVerified      Boolean? @default(false) @map("is_verified")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("instructor_profiles")
+  @@schema("lms")
+}
+
+// ---------- catalog enums ----------
+enum CourseStatus {
+  DRAFT
+  IN_REVIEW
+  PUBLISHED
+  ARCHIVED
+
+  @@map("course_status")
+  @@schema("lms")
+}
+
+enum CourseLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+  EXPERT
+
+  @@map("course_level")
+  @@schema("lms")
+}
+
+enum CourseMode {
+  SELF_PACED
+  LIVE_COHORT
+  HYBRID
+
+  @@map("course_mode")
+  @@schema("lms")
+}
+
+enum LessonType {
+  VIDEO
+  ARTICLE
+  PDF
+  DATASET
+  QUIZ
+  ASSIGNMENT
+  LIVE_CLASS
+  CODE_LAB
+  EXTERNAL
+
+  @@map("lesson_type")
+  @@schema("lms")
+}
+
+// ---------- catalog models ----------
+model Category {
+  id          String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  parentId    String?    @map("parent_id") @db.Uuid
+  slug        String     @unique
+  name        String
+  icon        String?
+  description String?
+  sortOrder   Int?       @default(0) @map("sort_order")
+  isActive    Boolean?   @default(true) @map("is_active")
+
+  parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id])
+  children Category[] @relation("CategoryTree")
+  courses  Course[]
+
+  @@map("categories")
+  @@schema("lms")
+}
+
+model Course {
+  id               String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug             String       @unique
+  title            String
+  subtitle         String?
+  description      String?
+  categoryId       String?      @map("category_id") @db.Uuid
+  ownerId          String       @map("owner_id") @db.Uuid
+  level            CourseLevel  @default(BEGINNER)
+  mode             CourseMode   @default(SELF_PACED)
+  language         String?      @default("en")
+  thumbnailUrl     String?      @map("thumbnail_url")
+  promoVideoUrl    String?      @map("promo_video_url")
+  outcomes         String[]
+  prerequisites    String[]
+  softwareRequired String[]     @map("software_required")
+  durationMinutes  Int?         @default(0) @map("duration_minutes")
+  lessonCount      Int?         @default(0) @map("lesson_count")
+  priceAmount      BigInt       @default(0) @map("price_amount")
+  priceCurrency    String       @default("INR") @map("price_currency") @db.Char(3)
+  mrpAmount        BigInt?      @map("mrp_amount")
+  status           CourseStatus @default(DRAFT)
+  publishedAt      DateTime?    @map("published_at") @db.Timestamptz(6)
+  version          Int          @default(1)
+  passPercentage   Decimal?     @default(60) @map("pass_percentage") @db.Decimal(5, 2)
+  minProgressPct   Decimal?     @default(90) @map("min_progress_pct") @db.Decimal(5, 2)
+  certEnabled      Boolean?     @default(true) @map("cert_enabled")
+  ratingAvg        Decimal?     @default(0) @map("rating_avg") @db.Decimal(3, 2)
+  ratingCount      Int?         @default(0) @map("rating_count")
+  enrollmentCount  Int?         @default(0) @map("enrollment_count")
+  seoMeta          Json?        @map("seo_meta")
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt        DateTime?    @map("deleted_at") @db.Timestamptz(6)
+
+  owner       User               @relation("CourseOwner", fields: [ownerId], references: [id])
+  category    Category?          @relation(fields: [categoryId], references: [id])
+  instructors CourseInstructor[]
+  modules     Module[]
+  lessons     Lesson[]
+  reviews     Review[]
+
+  @@index([status, categoryId])
+  @@map("courses")
+  @@schema("lms")
+}
+
+model CourseInstructor {
+  courseId String @map("course_id") @db.Uuid
+  userId   String @map("user_id") @db.Uuid
+  role     String @default("CO_INSTRUCTOR")
+
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([courseId, userId])
+  @@map("course_instructors")
+  @@schema("lms")
+}
+
+model Module {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  courseId        String    @map("course_id") @db.Uuid
+  title           String
+  description     String?
+  sortOrder       Int       @default(0) @map("sort_order")
+  unlockAfterDays Int?      @map("unlock_after_days")
+  unlockAt        DateTime? @map("unlock_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  course  Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lessons Lesson[]
+
+  @@unique([courseId, sortOrder])
+  @@map("modules")
+  @@schema("lms")
+}
+
+model Lesson {
+  id            String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  moduleId      String     @map("module_id") @db.Uuid
+  courseId      String     @map("course_id") @db.Uuid
+  title         String
+  type          LessonType
+  sortOrder     Int        @default(0) @map("sort_order")
+  isPreview     Boolean    @default(false) @map("is_preview")
+  durationSec   Int?       @default(0) @map("duration_sec")
+  videoProvider String?    @map("video_provider")
+  videoId       String?    @map("video_id")
+  contentMd     String?    @map("content_md")
+  attachmentUrl String?    @map("attachment_url")
+  externalUrl   String?    @map("external_url")
+  metadata      Json?      @default("{}")
+  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt     DateTime?  @map("deleted_at") @db.Timestamptz(6)
+
+  module Module @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([moduleId, sortOrder])
+  @@map("lessons")
+  @@schema("lms")
+}
+
+model Review {
+  id                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  courseId           String   @map("course_id") @db.Uuid
+  userId             String   @map("user_id") @db.Uuid
+  rating             Int      @db.SmallInt
+  title              String?
+  body               String?
+  isVerifiedPurchase Boolean  @default(true) @map("is_verified_purchase")
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([courseId, userId])
+  @@map("reviews")
+  @@schema("lms")
+}
+
+// ---------- enrollment & progress (Phase 3) ----------
+enum EnrollmentStatus {
+  ACTIVE
+  COMPLETED
+  EXPIRED
+  CANCELLED
+  REFUNDED
+
+  @@map("enrollment_status")
+  @@schema("lms")
+}
+
+model Enrollment {
+  id            String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId        String           @map("user_id") @db.Uuid
+  courseId      String           @map("course_id") @db.Uuid
+  batchId       String?          @map("batch_id") @db.Uuid
+  orderId       String?          @map("order_id") @db.Uuid
+  orgId         String?          @map("org_id") @db.Uuid
+  status        EnrollmentStatus @default(ACTIVE)
+  courseVersion Int              @default(1) @map("course_version")
+  progressPct   Decimal          @default(0) @map("progress_pct") @db.Decimal(5, 2)
+  lastLessonId  String?          @map("last_lesson_id") @db.Uuid
+  expiresAt     DateTime?        @map("expires_at") @db.Timestamptz(6)
+  completedAt   DateTime?        @map("completed_at") @db.Timestamptz(6)
+  enrolledAt    DateTime         @default(now()) @map("enrolled_at") @db.Timestamptz(6)
+  updatedAt     DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  progress LessonProgress[]
+
+  @@unique([userId, courseId])
+  @@index([userId, status])
+  @@index([courseId, status])
+  @@map("enrollments")
+  @@schema("lms")
+}
+
+model LessonProgress {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  enrollmentId   String    @map("enrollment_id") @db.Uuid
+  lessonId       String    @map("lesson_id") @db.Uuid
+  watchedSeconds Int       @default(0) @map("watched_seconds")
+  lastPosition   Int       @default(0) @map("last_position")
+  completed      Boolean   @default(false)
+  completedAt    DateTime? @map("completed_at") @db.Timestamptz(6)
+  firstSeenAt    DateTime  @default(now()) @map("first_seen_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+
+  @@unique([enrollmentId, lessonId])
+  @@map("lesson_progress")
+  @@schema("lms")
+}
+
+model StudySession {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  courseId    String?   @map("course_id") @db.Uuid
+  startedAt   DateTime  @map("started_at") @db.Timestamptz(6)
+  endedAt     DateTime? @map("ended_at") @db.Timestamptz(6)
+  durationSec Int?      @map("duration_sec")
+
+  @@map("study_sessions")
+  @@schema("lms")
+}
+
+// ---------- GIS datasets (Phase 4) ----------
+enum DatasetKind {
+  VECTOR
+  RASTER
+  POINT_CLOUD
+  TABULAR
+  SCRIPT
+  PROJECT_FILE
+
+  @@map("dataset_kind")
+  @@schema("lms")
+}
+
+enum DatasetFormat {
+  SHAPEFILE
+  GEOJSON
+  GEOPACKAGE
+  KML
+  GEOTIFF
+  DEM
+  LAS
+  CSV
+  MAPINFO_TAB
+  QGIS_PROJECT
+  ARCGIS_PROJECT
+  GEE_SCRIPT
+  PYTHON_SCRIPT
+  ARCPY_SCRIPT
+  NOTEBOOK
+  OTHER
+
+  @@map("dataset_format")
+  @@schema("lms")
+}
+
+model Dataset {
+  id               String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title            String
+  description      String?
+  kind             DatasetKind
+  format           DatasetFormat
+  s3Bucket         String        @map("s3_bucket")
+  s3Key            String        @map("s3_key")
+  fileSizeBytes    BigInt        @default(0) @map("file_size_bytes")
+  checksumSha256   String?       @map("checksum_sha256")
+  epsg             Int?
+  // extent GEOMETRY(Polygon,4326) — read/written via raw SQL (ST_AsGeoJSON / ST_GeomFromGeoJSON)
+  extent           Unsupported("geometry(Polygon, 4326)")?
+  featureCount     BigInt?       @map("feature_count")
+  attributeSchema  Json?         @map("attribute_schema")
+  rasterBands      Int?          @map("raster_bands")
+  pixelSize        Decimal?      @map("pixel_size")
+  source           String?
+  license          String        @default("GeoNova Educational Use Only")
+  isPublic         Boolean       @default(false) @map("is_public")
+  citationRequired Boolean?      @default(false) @map("citation_required")
+  version          String?       @default("1.0")
+  downloadCount    Int?          @default(0) @map("download_count")
+  uploadedBy       String?       @map("uploaded_by") @db.Uuid
+  // processing lifecycle (Phase 4): QUARANTINE→SCANNING→EXTRACTING→READY→FAILED
+  status           String        @default("QUARANTINE")
+  layerName        String?       @map("layer_name") // GeoServer published layer (geonova:ds_<id>)
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt        DateTime?     @map("deleted_at") @db.Timestamptz(6)
+
+  links     DatasetLink[]
+  downloads DatasetDownload[]
+
+  @@map("datasets")
+  @@schema("lms")
+}
+
+model DatasetLink {
+  id         String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  datasetId  String  @map("dataset_id") @db.Uuid
+  entityType String  @map("entity_type")
+  entityId   String  @map("entity_id") @db.Uuid
+  isRequired Boolean @default(true) @map("is_required")
+
+  dataset Dataset @relation(fields: [datasetId], references: [id], onDelete: Cascade)
+
+  @@unique([datasetId, entityType, entityId])
+  @@map("dataset_links")
+  @@schema("lms")
+}
+
+model DatasetDownload {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  datasetId   String   @map("dataset_id") @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  ip          String?  @db.Inet
+  userAgent   String?  @map("user_agent")
+  bytesServed BigInt?  @map("bytes_served")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  dataset Dataset @relation(fields: [datasetId], references: [id], onDelete: Cascade)
+
+  @@map("dataset_downloads")
+  @@schema("lms")
+}
+
+// ---------- payments (Phase 5) ----------
+enum OrderStatus {
+  PENDING
+  PAID
+  FAILED
+  CANCELLED
+  REFUNDED
+  PARTIALLY_REFUNDED
+
+  @@map("order_status")
+  @@schema("lms")
+}
+
+enum PaymentStatus {
+  CREATED
+  AUTHORIZED
+  CAPTURED
+  FAILED
+  REFUNDED
+
+  @@map("payment_status")
+  @@schema("lms")
+}
+
+enum PaymentGateway {
+  RAZORPAY
+  STRIPE
+  MANUAL
+  OFFLINE_PO
+
+  @@map("payment_gateway")
+  @@schema("lms")
+}
+
+model Coupon {
+  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code                String    @unique
+  type                String
+  value               Decimal   @db.Decimal(10, 2)
+  maxDiscount         BigInt?   @map("max_discount")
+  minOrder            BigInt?   @default(0) @map("min_order")
+  usageLimit          Int?      @map("usage_limit")
+  usageCount          Int?      @default(0) @map("usage_count")
+  perUserLimit        Int?      @default(1) @map("per_user_limit")
+  applicableCourseIds String[]  @map("applicable_course_ids") @db.Uuid
+  validFrom           DateTime? @map("valid_from") @db.Timestamptz(6)
+  validUntil          DateTime? @map("valid_until") @db.Timestamptz(6)
+  isActive            Boolean?  @default(true) @map("is_active")
+  createdBy           String?   @map("created_by") @db.Uuid
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  orders Order[]
+
+  @@map("coupons")
+  @@schema("lms")
+}
+
+model Order {
+  id             String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderNo        String          @unique @map("order_no")
+  userId         String          @map("user_id") @db.Uuid
+  orgId          String?         @map("org_id") @db.Uuid
+  status         OrderStatus     @default(PENDING)
+  currency       String          @default("INR") @db.Char(3)
+  subtotal       BigInt
+  discount       BigInt          @default(0)
+  tax            BigInt          @default(0)
+  total          BigInt
+  couponId       String?         @map("coupon_id") @db.Uuid
+  idempotencyKey String?         @unique @map("idempotency_key")
+  gateway        PaymentGateway?
+  gatewayOrderId String?         @map("gateway_order_id")
+  billingAddress Json?           @map("billing_address")
+  placeOfSupply  String?         @map("place_of_supply")
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  coupon   Coupon?     @relation(fields: [couponId], references: [id])
+  items    OrderItem[]
+  payments Payment[]
+  invoices Invoice[]
+
+  @@index([userId, createdAt])
+  @@map("orders")
+  @@schema("lms")
+}
+
+model OrderItem {
+  id        String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderId   String  @map("order_id") @db.Uuid
+  courseId  String? @map("course_id") @db.Uuid
+  batchId   String? @map("batch_id") @db.Uuid
+  title     String
+  unitPrice BigInt  @map("unit_price")
+  quantity  Int     @default(1)
+  lineTotal BigInt  @map("line_total")
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@map("order_items")
+  @@schema("lms")
+}
+
+model Payment {
+  id               String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderId          String        @map("order_id") @db.Uuid
+  gateway          PaymentGateway
+  gatewayPaymentId String?       @map("gateway_payment_id")
+  status           PaymentStatus @default(CREATED)
+  amount           BigInt
+  currency         String        @default("INR") @db.Char(3)
+  method           String?
+  errorCode        String?       @map("error_code")
+  errorDescription String?       @map("error_description")
+  rawPayload       Json?         @map("raw_payload")
+  capturedAt       DateTime?     @map("captured_at") @db.Timestamptz(6)
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  order   Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  refunds Refund[]
+
+  @@unique([gateway, gatewayPaymentId])
+  @@map("payments")
+  @@schema("lms")
+}
+
+model Refund {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  paymentId       String    @map("payment_id") @db.Uuid
+  amount          BigInt
+  reason          String?
+  gatewayRefundId String?   @map("gateway_refund_id")
+  status          String    @default("PENDING")
+  requestedBy     String?   @map("requested_by") @db.Uuid
+  approvedBy      String?   @map("approved_by") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  processedAt     DateTime? @map("processed_at") @db.Timestamptz(6)
+
+  payment Payment @relation(fields: [paymentId], references: [id])
+
+  @@map("refunds")
+  @@schema("lms")
+}
+
+model Invoice {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  invoiceNo    String   @unique @map("invoice_no")
+  orderId      String   @map("order_id") @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  gstin        String?
+  hsnSac       String?  @default("999293") @map("hsn_sac")
+  taxableValue BigInt   @map("taxable_value")
+  cgst         BigInt?  @default(0)
+  sgst         BigInt?  @default(0)
+  igst         BigInt?  @default(0)
+  total        BigInt
+  pdfS3Key     String?  @map("pdf_s3_key")
+  issuedAt     DateTime @default(now()) @map("issued_at") @db.Timestamptz(6)
+
+  order Order @relation(fields: [orderId], references: [id])
+
+  @@map("invoices")
+  @@schema("lms")
+}
+
+model WebhookEvent {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  gateway     String
+  eventId     String    @map("event_id")
+  eventType   String    @map("event_type")
+  payload     Json
+  signatureOk Boolean   @map("signature_ok")
+  processedAt DateTime? @map("processed_at") @db.Timestamptz(6)
+  error       String?
+  receivedAt  DateTime  @default(now()) @map("received_at") @db.Timestamptz(6)
+
+  @@unique([gateway, eventId])
+  @@map("webhook_events")
+  @@schema("lms")
+}
+
+// ---------- assessment (Phase 7) ----------
+enum SubmissionStatus {
+  DRAFT
+  SUBMITTED
+  AUTO_GRADED
+  UNDER_REVIEW
+  GRADED
+  RESUBMIT
+  LATE
+
+  @@map("submission_status")
+  @@schema("lms")
+}
+
+model Assignment {
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  courseId           String    @map("course_id") @db.Uuid
+  lessonId           String?   @map("lesson_id") @db.Uuid
+  title              String
+  instructionsMd     String    @map("instructions_md")
+  maxScore           Decimal   @default(100) @map("max_score") @db.Decimal(6, 2)
+  weightPct          Decimal?  @default(0) @map("weight_pct") @db.Decimal(5, 2)
+  dueAt              DateTime? @map("due_at") @db.Timestamptz(6)
+  latePenaltyPctPerDay Decimal? @default(0) @map("late_penalty_pct_per_day") @db.Decimal(5, 2)
+  allowResubmit      Boolean?  @default(true) @map("allow_resubmit")
+  maxAttempts        Int?      @default(3) @map("max_attempts")
+  requiredFiles      Json?     @map("required_files")
+  autogradeConfig    Json?     @map("autograde_config")
+  answerKeyDatasetId String?   @map("answer_key_dataset_id") @db.Uuid
+  rubric             Json?
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  submissions Submission[]
+
+  @@map("assignments")
+  @@schema("lms")
+}
+
+model Submission {
+  id              String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assignmentId    String           @map("assignment_id") @db.Uuid
+  userId          String           @map("user_id") @db.Uuid
+  enrollmentId    String           @map("enrollment_id") @db.Uuid
+  attemptNo       Int              @default(1) @map("attempt_no")
+  status          SubmissionStatus @default(DRAFT)
+  notesMd         String?          @map("notes_md")
+  submittedAt     DateTime?        @map("submitted_at") @db.Timestamptz(6)
+  autoScore       Decimal?         @map("auto_score") @db.Decimal(6, 2)
+  autoReport      Json?            @map("auto_report")
+  manualScore     Decimal?         @map("manual_score") @db.Decimal(6, 2)
+  rubricScores    Json?            @map("rubric_scores")
+  finalScore      Decimal?         @map("final_score") @db.Decimal(6, 2)
+  feedbackMd      String?          @map("feedback_md")
+  gradedBy        String?          @map("graded_by") @db.Uuid
+  gradedAt        DateTime?        @map("graded_at") @db.Timestamptz(6)
+  plagiarismScore Decimal?         @map("plagiarism_score") @db.Decimal(5, 2)
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  assignment Assignment       @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  files      SubmissionFile[]
+
+  @@unique([assignmentId, userId, attemptNo])
+  @@index([status, submittedAt])
+  @@map("submissions")
+  @@schema("lms")
+}
+
+model SubmissionFile {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  submissionId String   @map("submission_id") @db.Uuid
+  role         String
+  filename     String
+  s3Key        String   @map("s3_key")
+  mimeType     String?  @map("mime_type")
+  sizeBytes    BigInt?  @map("size_bytes")
+  epsg         Int?
+  geomType     String?  @map("geom_type")
+  featureCount BigInt?  @map("feature_count")
+  // extent GEOMETRY(Polygon,4326) via raw SQL
+  extent       Unsupported("geometry(Polygon, 4326)")?
+  isGeomValid  Boolean? @map("is_geom_valid")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+
+  @@map("submission_files")
+  @@schema("lms")
+}
+
+// ---------- exams (Phase 9) ----------
+enum QuestionType {
+  MCQ
+  MSQ
+  TRUE_FALSE
+  FILL_BLANK
+  DESCRIPTIVE
+  PRACTICAL_GIS
+  CODE
+
+  @@map("question_type")
+  @@schema("lms")
+}
+
+enum ExamType {
+  QUIZ
+  MODULE_TEST
+  FINAL_EXAM
+  PRACTICAL
+  MOCK
+
+  @@map("exam_type")
+  @@schema("lms")
+}
+
+enum AttemptStatus {
+  IN_PROGRESS
+  SUBMITTED
+  AUTO_GRADED
+  UNDER_REVIEW
+  GRADED
+  ABANDONED
+  VOIDED
+
+  @@map("attempt_status")
+  @@schema("lms")
+}
+
+model QuestionBank {
+  id        String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  courseId  String?    @map("course_id") @db.Uuid
+  name      String
+  ownerId   String?    @map("owner_id") @db.Uuid
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  questions Question[]
+
+  @@map("question_banks")
+  @@schema("lms")
+}
+
+model Question {
+  id              String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  bankId          String       @map("bank_id") @db.Uuid
+  type            QuestionType
+  stemMd          String       @map("stem_md")
+  imageUrl        String?      @map("image_url")
+  difficulty      Int?         @db.SmallInt
+  bloomLevel      String?      @map("bloom_level")
+  tags            String[]
+  defaultMarks    Decimal      @default(1) @map("default_marks") @db.Decimal(6, 2)
+  negativeMarks   Decimal      @default(0) @map("negative_marks") @db.Decimal(6, 2)
+  options         Json?
+  correctText     String[]     @map("correct_text")
+  modelAnswerMd   String?      @map("model_answer_md")
+  autogradeConfig Json?        @map("autograde_config")
+  datasetId       String?      @map("dataset_id") @db.Uuid
+  explanationMd   String?      @map("explanation_md")
+  createdBy       String?      @map("created_by") @db.Uuid
+  isActive        Boolean?     @default(true) @map("is_active")
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  bank          QuestionBank   @relation(fields: [bankId], references: [id], onDelete: Cascade)
+  examQuestions ExamQuestion[]
+
+  @@index([bankId, type])
+  @@map("questions")
+  @@schema("lms")
+}
+
+model Exam {
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  courseId              String    @map("course_id") @db.Uuid
+  moduleId              String?   @map("module_id") @db.Uuid
+  title                 String
+  type                  ExamType  @default(QUIZ)
+  instructionsMd        String?   @map("instructions_md")
+  durationMinutes       Int       @map("duration_minutes")
+  totalMarks            Decimal   @map("total_marks") @db.Decimal(7, 2)
+  passPercentage        Decimal   @default(60) @map("pass_percentage") @db.Decimal(5, 2)
+  maxAttempts           Int       @default(1) @map("max_attempts")
+  negativeMarking       Boolean?  @default(false) @map("negative_marking")
+  shuffleQuestions      Boolean?  @default(true) @map("shuffle_questions")
+  shuffleOptions        Boolean?  @default(true) @map("shuffle_options")
+  showResultImmediately Boolean?  @default(true) @map("show_result_immediately")
+  showCorrectAnswers    Boolean?  @default(false) @map("show_correct_answers")
+  proctoringEnabled     Boolean?  @default(false) @map("proctoring_enabled")
+  proctorConfig         Json?     @map("proctor_config")
+  availableFrom         DateTime? @map("available_from") @db.Timestamptz(6)
+  availableTo           DateTime? @map("available_to") @db.Timestamptz(6)
+  blueprint             Json?
+  status                String    @default("DRAFT")
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  questions ExamQuestion[]
+  attempts  ExamAttempt[]
+
+  @@map("exams")
+  @@schema("lms")
+}
+
+model ExamQuestion {
+  examId     String  @map("exam_id") @db.Uuid
+  questionId String  @map("question_id") @db.Uuid
+  marks      Decimal @db.Decimal(6, 2)
+  sortOrder  Int     @default(0) @map("sort_order")
+
+  exam     Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@id([examId, questionId])
+  @@map("exam_questions")
+  @@schema("lms")
+}
+
+model ExamAttempt {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  examId         String        @map("exam_id") @db.Uuid
+  userId         String        @map("user_id") @db.Uuid
+  enrollmentId   String?       @map("enrollment_id") @db.Uuid
+  attemptNo      Int           @default(1) @map("attempt_no")
+  status         AttemptStatus @default(IN_PROGRESS)
+  questionOrder  String[]      @map("question_order") @db.Uuid
+  paper          Json?
+  startedAt      DateTime      @default(now()) @map("started_at") @db.Timestamptz(6)
+  expiresAt      DateTime      @map("expires_at") @db.Timestamptz(6)
+  submittedAt    DateTime?     @map("submitted_at") @db.Timestamptz(6)
+  autoScore      Decimal?      @map("auto_score") @db.Decimal(7, 2)
+  manualScore    Decimal?      @map("manual_score") @db.Decimal(7, 2)
+  totalScore     Decimal?      @map("total_score") @db.Decimal(7, 2)
+  percentage     Decimal?      @db.Decimal(5, 2)
+  isPassed       Boolean?      @map("is_passed")
+  gradedAt       DateTime?     @map("graded_at") @db.Timestamptz(6)
+  gradedBy       String?       @map("graded_by") @db.Uuid
+  integrityScore Decimal?      @default(100) @map("integrity_score") @db.Decimal(5, 2)
+  ip             String?       @db.Inet
+
+  exam    Exam                 @relation(fields: [examId], references: [id], onDelete: Cascade)
+  answers ExamAttemptAnswer[]
+
+  @@unique([examId, userId, attemptNo])
+  @@map("exam_attempts")
+  @@schema("lms")
+}
+
+model ExamAttemptAnswer {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  attemptId       String    @map("attempt_id") @db.Uuid
+  questionId      String    @map("question_id") @db.Uuid
+  selectedOptions String[]  @map("selected_options")
+  textAnswer      String?   @map("text_answer")
+  fileS3Keys      String[]  @map("file_s3_keys")
+  marksAwarded    Decimal?  @map("marks_awarded") @db.Decimal(6, 2)
+  isCorrect       Boolean?  @map("is_correct")
+  autoReport      Json?     @map("auto_report")
+  graderFeedback  String?   @map("grader_feedback")
+  timeSpentSec    Int?      @map("time_spent_sec")
+  answeredAt      DateTime  @default(now()) @map("answered_at") @db.Timestamptz(6)
+
+  attempt ExamAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+
+  @@unique([attemptId, questionId])
+  @@map("exam_attempt_answers")
+  @@schema("lms")
+}
+
+// ---------- certificates + proctoring (Phase 10) ----------
+enum CertificateStatus {
+  PENDING
+  ISSUED
+  REVOKED
+
+  @@map("certificate_status")
+  @@schema("lms")
+}
+
+model CertificateTemplate {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name          String
+  htmlTemplate  String   @map("html_template")
+  backgroundUrl String?  @map("background_url")
+  signatories   Json?
+  isDefault     Boolean? @default(false) @map("is_default")
+
+  certificates Certificate[]
+
+  @@map("certificate_templates")
+  @@schema("lms")
+}
+
+model Certificate {
+  id                   String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  certificateNo        String            @unique @map("certificate_no")
+  userId               String            @map("user_id") @db.Uuid
+  courseId             String            @map("course_id") @db.Uuid
+  enrollmentId         String            @map("enrollment_id") @db.Uuid
+  templateId           String?           @map("template_id") @db.Uuid
+  status               CertificateStatus @default(PENDING)
+  learnerName          String            @map("learner_name")
+  courseTitle          String            @map("course_title")
+  instructorName       String?           @map("instructor_name")
+  finalScore           Decimal?          @map("final_score") @db.Decimal(5, 2)
+  grade                String?
+  issuedAt             DateTime?         @map("issued_at") @db.Timestamptz(6)
+  expiresAt            DateTime?         @map("expires_at") @db.Timestamptz(6)
+  pdfS3Key             String?           @map("pdf_s3_key")
+  qrUrl                String?           @map("qr_url")
+  contentHash          String?           @map("content_hash")
+  signature            String?
+  blockchainTx         String?           @map("blockchain_tx")
+  blockchainAnchoredAt DateTime?         @map("blockchain_anchored_at") @db.Timestamptz(6)
+  revokedAt            DateTime?         @map("revoked_at") @db.Timestamptz(6)
+  revokeReason         String?           @map("revoke_reason")
+  verifyCount          Int?              @default(0) @map("verify_count")
+  createdAt            DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  template      CertificateTemplate?      @relation(fields: [templateId], references: [id])
+  verifications CertificateVerification[]
+
+  @@unique([userId, courseId])
+  @@map("certificates")
+  @@schema("lms")
+}
+
+model CertificateVerification {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  certificateId String   @map("certificate_id") @db.Uuid
+  ip            String?  @db.Inet
+  userAgent     String?  @map("user_agent")
+  verifiedAt    DateTime @default(now()) @map("verified_at") @db.Timestamptz(6)
+
+  certificate Certificate @relation(fields: [certificateId], references: [id], onDelete: Cascade)
+
+  @@map("certificate_verifications")
+  @@schema("lms")
+}
+
+model ProctorEvent {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  attemptId     String   @map("attempt_id") @db.Uuid
+  eventType     String   @map("event_type")
+  severity      String   @default("LOW")
+  snapshotS3Key String?  @map("snapshot_s3_key")
+  payload       Json?
+  occurredAt    DateTime @default(now()) @map("occurred_at") @db.Timestamptz(6)
+
+  @@map("proctor_events")
+  @@schema("lms")
+}

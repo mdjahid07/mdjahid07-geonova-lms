@@ -1,0 +1,3 @@
+# Prisma migration provider lock. The canonical DDL lives in
+# 0001_init/migration.sql and is applied with `prisma migrate deploy`.
+provider = "postgresql"
