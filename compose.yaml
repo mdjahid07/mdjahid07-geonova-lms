@@ -1,0 +1,167 @@
+name: geonova-lms
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-geonova}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-geonova}
+      POSTGRES_DB: ${POSTGRES_DB:-geonova}
+    volumes:
+    - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - pg_isready -U ${POSTGRES_USER:-geonova}
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+  redis:
+    image: redis:7-alpine
+    command:
+    - redis-server
+    - --appendonly
+    - 'yes'
+    volumes:
+    - redisdata:/data
+    healthcheck:
+      test:
+      - CMD
+      - redis-cli
+      - ping
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+  geoserver:
+    image: docker.osgeo.org/geoserver:2.25.2
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      GEOSERVER_ADMIN_USER: ${GEOSERVER_ADMIN_USER:-admin}
+      GEOSERVER_ADMIN_PASSWORD: ${GEOSERVER_ADMIN_PASSWORD:?run setup.py}
+      CORS_ENABLED: 'true'
+      CORS_ALLOWED_ORIGINS: ${APP_URL}
+      SKIP_DEMO_DATA: 'true'
+    volumes:
+    - geoserverdata:/opt/geoserver_data
+    restart: unless-stopped
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-geonova}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:?run setup.py}
+      MINIO_SITE_REGION: ap-south-1
+      MINIO_API_CORS_ALLOW_ORIGIN: ${APP_URL}
+    volumes:
+    - miniodata:/data
+    healthcheck:
+      test:
+      - CMD
+      - mc
+      - ready
+      - local
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+    ports:
+    - 127.0.0.1:9000:9000
+  minio-init:
+    image: minio/mc:latest
+    depends_on:
+      minio:
+        condition: service_started
+    entrypoint: '/bin/sh -c " until (mc alias set local http://minio:9000 ${S3_ACCESS_KEY:-geonova} ${S3_SECRET_KEY:?run setup.py}) do echo waiting for minio; sleep 2; done; mc mb -p local/${S3_BUCKET_DATASETS:-geonova-datasets}; mc mb -p local/${S3_BUCKET_SUBMISSIONS:-geonova-submissions}; mc mb -p local/${S3_BUCKET_CERTIFICATES:-geonova-certificates}; mc mb -p local/${S3_BUCKET_QUARANTINE:-geonova-quarantine}; echo ''buckets ready''; exit 0; "
+
+      '
+  geo-worker:
+    build:
+      context: .
+      dockerfile: apps/geo-worker/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_started
+      api:
+        condition: service_healthy
+    environment:
+      REDIS_URL: redis://redis:6379
+      DATABASE_URL: postgresql://geonova:${POSTGRES_PASSWORD:?run setup.py}@postgres:5432/geonova
+      S3_ENDPOINT: http://minio:9000
+      S3_REGION: ap-south-1
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-geonova}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?run setup.py}
+      S3_BUCKET_DATASETS: ${S3_BUCKET_DATASETS:-geonova-datasets}
+      S3_BUCKET_SUBMISSIONS: ${S3_BUCKET_SUBMISSIONS:-geonova-submissions}
+      API_URL: http://api:4000
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?run setup.py}
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 4g
+          pids: 128
+    restart: unless-stopped
+    security_opt:
+    - no-new-privileges:true
+    cap_drop:
+    - ALL
+  mailhog:
+    image: mailhog/mailhog:latest
+    restart: unless-stopped
+  api:
+    build: .
+    image: geonova-app:local
+    restart: unless-stopped
+    command:
+    - sh
+    - infra/scripts/launch-api.sh
+    volumes:
+    - jwtkeys:/app/keys
+    env_file:
+    - .env
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://geonova:${POSTGRES_PASSWORD:?run setup.py}@postgres:5432/geonova?schema=lms
+      REDIS_URL: redis://redis:6379
+      GEOSERVER_URL: http://geoserver:8080/geoserver
+      JWT_PRIVATE_KEY_PATH: /app/keys/private.pem
+      JWT_PUBLIC_KEY_PATH: /app/keys/public.pem
+      CORS_ORIGINS: ${APP_URL}
+      S3_INTERNAL_ENDPOINT: http://minio:9000
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:?run setup.py}
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+      - CMD
+      - node
+      - -e
+      - fetch('http://127.0.0.1:4000/health').then(r=>r.json()).then(x=>process.exit(x.data.db==='up'?0:1))
+      interval: 10s
+      timeout: 5s
+      retries: 15
+  web:
+    image: geonova-app:local
+    pull_policy: never
+    restart: unless-stopped
+    ports:
+    - 127.0.0.1:3000:3000
+    depends_on:
+      api:
+        condition: service_healthy
+volumes:
+  pgdata: null
+  redisdata: null
+  geoserverdata: null
+  miniodata: null
+  jwtkeys: null

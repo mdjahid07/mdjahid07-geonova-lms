@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { useQuery,useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 
 import { useAuth } from '@/lib/auth';
@@ -93,11 +93,12 @@ export default function LessonPlayer({
       end();
     };
   }, [lesson?.id]);
-  const cache=useQueryClient();
+  const cache = useQueryClient();
   async function complete() {
     try {
       await api.post('/v1/lessons/' + lessonId + '/complete');
-      for(const name of ['class','dashboard','certificates'])cache.removeQueries({queryKey:[name]});
+      for (const name of ['class', 'dashboard', 'certificates'])
+        cache.removeQueries({ queryKey: [name] });
       router.push('/dashboard');
     } catch {
       show('Unable to save completion. Please retry.');

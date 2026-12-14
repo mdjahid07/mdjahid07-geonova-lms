@@ -55,7 +55,9 @@ export class OrdersService {
       where: { idempotencyKey },
       include: { items: true },
     });
+    if(existing&&existing.userId!==actor.id)throw new ForbiddenException();
     if (existing) return this.checkoutResponse(existing);
+    if(this.razorpay.keyId.includes('changeme'))throw new BadRequestException('Paid enrollment is not configured yet.');
 
     const courseIds = dto.items.map((i) => i.courseId);
     const quote = await this.pricing.quote(

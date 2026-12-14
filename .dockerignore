@@ -1,0 +1,10 @@
+**/node_modules
+**/dist
+**/.next
+**/*.tsbuildinfo
+**/.env*
+**/*.pem
+**/__pycache__
+.git
+keys
+docs

@@ -1,4 +1,5 @@
 'use client';
+import { Teaching, Grading } from '@/components/teaching';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
@@ -216,9 +217,11 @@ export default function Studio() {
                 View course →
               </a>
             )}
+            <Teaching id={c.id} />
           </section>
         )}
       </div>
+      <Grading />
       {admin && (
         <section className="gn-card mt-5 p-5">
           <h2 className="text-xl font-bold">

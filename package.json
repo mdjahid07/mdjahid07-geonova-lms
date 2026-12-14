@@ -1,0 +1,26 @@
+{
+  "name": "geonova-lms",
+  "version": "1.0.0",
+  "private": true,
+  "description": "GeoNova LMS — geospatial learning platform (NestJS + Next.js + PostGIS + GeoServer)",
+  "packageManager": "pnpm@9.7.0",
+  "engines": { "node": ">=20.11.0" },
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "infra:up": "docker compose -f infra/docker/compose.yml up -d",
+    "infra:down": "docker compose -f infra/docker/compose.yml down",
+    "infra:logs": "docker compose -f infra/docker/compose.yml logs -f",
+    "db:migrate": "pnpm --filter @geonova/api prisma migrate deploy",
+    "db:seed": "pnpm --filter @geonova/api db:seed",
+    "format": "prettier --write \"**/*.{ts,tsx,js,json,md}\""
+  },
+  "devDependencies": {
+    "prettier": "^3.3.3",
+    "turbo": "^2.0.14",
+    "typescript": "^5.5.4"
+  }
+}

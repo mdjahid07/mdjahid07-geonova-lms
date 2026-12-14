@@ -214,7 +214,7 @@ export class SubmissionsService {
     return {
       items: rows.map((s) => ({
         submissionId: s.id,
-        assignment: s.assignment.title,
+        assignment: s.assignment.title,notesMd:s.notesMd,maxScore:Number(s.assignment.maxScore),
         status: s.status,
         autoScore: s.autoScore != null ? Number(s.autoScore) : null,
         submittedAt: s.submittedAt,
@@ -234,6 +234,7 @@ export class SubmissionsService {
     const auto = s.autoScore != null ? Number(s.autoScore) : 0;
     const manual = dto.manualScore ?? 0;
     const finalScore = dto.finalScore ?? auto + manual;
+    if (!['UNDER_REVIEW','SUBMITTED','LATE','AUTO_GRADED'].includes(s.status)||finalScore<0||finalScore>Number(s.assignment.maxScore)) throw new BadRequestException('Check the submission status and score range');
 
     const updated = await this.prisma.submission.update({
       where: { id: submissionId },
@@ -259,8 +260,9 @@ export class SubmissionsService {
   async markAutoGraded(submissionId: string, dto: AutoGradedDto) {
     const s = await this.prisma.submission.findUnique({ where: { id: submissionId } });
     if (!s) throw new NotFoundException('Submission not found');
+    if(s.status==='GRADED')return {submissionId,status:s.status};
     await this.prisma.submission.update({
-      where: { id: submissionId },
+      where: { id: submissionId, status:{not:'GRADED'} },
       data: {
         autoScore: dto.autoScore,
         autoReport: dto.autoReport ?? undefined,
@@ -275,7 +277,7 @@ export class SubmissionsService {
   private async instructorCourseIds(actor: Actor): Promise<string[]> {
     const owned = await this.prisma.course.findMany({
       where: {
-        OR: [{ ownerId: actor.id }, { instructors: { some: { userId: actor.id } } }],
+        ...(actor.roles.some(r=>['ADMIN','SUPER_ADMIN'].includes(r))?{}:{OR: [{ ownerId: actor.id }, { instructors: { some: { userId: actor.id } } }]}),
       },
       select: { id: true },
     });
