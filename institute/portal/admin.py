@@ -105,3 +105,44 @@ class Activities(admin.ModelAdmin):
 
     def get_readonly_fields(self, r, obj=None):
         return ["course", "kind"] if obj else []
+
+
+from .models import PendingVerification
+from django.db import transaction
+
+
+@admin.register(PendingVerification)
+class PendingAccounts(admin.ModelAdmin):
+    list_display = ["user"]
+    actions = ["confirm"]
+
+    def has_add_permission(self, r):
+        return False
+
+    def has_delete_permission(self, r, obj=None):
+        return False
+
+    def has_change_permission(self, r, obj=None):
+        return r.user.is_superuser
+
+    def get_readonly_fields(self, r, obj=None):
+        return ["user"]
+
+    @admin.action(
+        description="Activate after independently confirming email ownership",
+        permissions=["change"],
+    )
+    @transaction.atomic
+    def confirm(self, r, qs):
+        for pending in qs.select_for_update().select_related("user"):
+            u = pending.user
+            if (
+                not u.is_staff
+                and not u.is_superuser
+                and not u.last_login
+                and not u.is_active
+            ):
+                u.is_active = True
+                u.save(update_fields=["is_active"])
+                self.log_change(r, u, "Email ownership manually confirmed")
+                pending.delete()

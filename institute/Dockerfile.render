@@ -4,6 +4,6 @@ WORKDIR /srv/site
 COPY requirements.txt .
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates poppler-utils fonts-dejavu-core && rm -rf /var/lib/apt/lists/* && pip install --no-cache-dir -r requirements.txt Pillow==12.2.0 && useradd --uid 10001 --create-home web
 COPY . .
-RUN env -u PGHOST -u SMTP_PASSWORD -u PRODUCTION -u CLOUD_RENDER python manage.py collectstatic --noinput
+RUN env -u PGHOST -u SMTP_PASSWORD -u PRODUCTION -u CLOUD_RENDER sh -ec "python manage.py collectstatic --noinput && python manage.py makemigrations --check && python manage.py test portal.tests"
 USER web
 CMD ["sh","cloud/start.sh"]

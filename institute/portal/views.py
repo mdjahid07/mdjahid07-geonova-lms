@@ -161,13 +161,29 @@ def register(r):
     if f.is_valid():
         try:
             with transaction.atomic():
-                activation(f.save())
+                account = f.save()
+                if settings.EMAIL_READY:
+                    activation(account)
         except IntegrityError:
             pass
+        if not settings.EMAIL_READY:
+            return page(
+                r,
+                "Registration received",
+                note="Account access requires an administrator to verify your details. Contact geonovaanalytics@gmail.com from the registered email address. No automatic email was sent.",
+            )
         return page(
             r,
             "Check your email",
             note="Use your verification link within one hour to activate your account.",
+        )
+    if not settings.EMAIL_READY:
+        return formpage(
+            r,
+            "Create your account",
+            f,
+            "Request access",
+            note="An administrator will review your account before sign-in. Automated email is paused.",
         )
     return formpage(r, "Create your account", f, "Send verification link")
 
