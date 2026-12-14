@@ -1,0 +1,1 @@
+{% extends 'base.html' %}{% block body %}<p>{{ enquiries }} open enquiries</p>{% for i in rows %}<article>{{ i.course__title }} · {{ i.status }} · {{ i.total }} applications · ₹{{ i.revenue|default:0 }} collected excluding full refunds</article>{% endfor %}<button data-print>Print report</button>{% endblock %}

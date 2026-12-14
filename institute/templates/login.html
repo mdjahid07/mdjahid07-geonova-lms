@@ -1,0 +1,3 @@
+{% extends 'form.html' %}{% block heading %}Sign in{% endblock %}{% block fields %}
+<form method="post">{% csrf_token %}{{ form.as_div }}<input type="hidden" name="next" value="{{ next }}"><button>Sign in</button></form>
+<p>New to GeoNova? <a href="/register/">Create an account</a></p><a href="/reset/">Forgot password?</a> · <a href="/resend/">Resend verification</a>{% endblock %}

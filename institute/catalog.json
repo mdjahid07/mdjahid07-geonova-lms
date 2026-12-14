@@ -1,0 +1,174 @@
+{
+  "courses": [
+    {
+      "id": "gee",
+      "accent": "blue",
+      "level": "Intermediate",
+      "levelStyle": "adv",
+      "mode": "Online (Live)",
+      "cert": "Certificate",
+      "duration": "6 Weeks",
+      "title": "Google Earth Engine for Geospatial Analysis",
+      "desc": "Hands-on training in GEE JavaScript API for large-scale land cover classification, NDVI analysis, time-series change detection, and cloud-based satellite processing.",
+      "topics": [
+        "GEE JavaScript API",
+        "NDVI & Spectral Indices",
+        "Land Cover Classification",
+        "Time-Series Analysis"
+      ],
+      "fee": 4999
+    },
+    {
+      "id": "drone",
+      "accent": "red",
+      "level": "Intermediate",
+      "levelStyle": "adv",
+      "mode": "Online (Live)",
+      "cert": "Certificate",
+      "duration": "5 Weeks",
+      "title": "Drone Image Processing & Photogrammetry",
+      "desc": "Learn to process UAV/drone imagery for 3D modeling, orthomosaic generation, DEM creation, and precision agriculture applications using Agisoft Metashape & QGIS.",
+      "topics": [
+        "Drone Data Acquisition",
+        "Orthomosaic Generation",
+        "3D Point Cloud",
+        "DEM & Volume Calc"
+      ],
+      "fee": 5999
+    },
+    {
+      "id": "arcgis",
+      "accent": "gold",
+      "level": "Beginner–Advanced",
+      "levelStyle": "spec",
+      "mode": "Online (Live)",
+      "cert": "Certificate",
+      "duration": "8 Weeks",
+      "title": "ArcGIS Pro — Professional GIS Training",
+      "desc": "Comprehensive ArcGIS Pro training covering spatial analysis, geoprocessing workflows, cartography, ModelBuilder, and real-world GIS project development.",
+      "topics": [
+        "Spatial Analysis",
+        "Geoprocessing",
+        "Cartography",
+        "ModelBuilder Automation"
+      ],
+      "fee": 4499
+    },
+    {
+      "id": "qgis",
+      "accent": "",
+      "level": "Beginner",
+      "levelStyle": "beg",
+      "mode": "Online / Recorded",
+      "cert": "Certificate",
+      "duration": "5 Weeks",
+      "title": "QGIS — Open Source GIS Training",
+      "desc": "Master open-source GIS with QGIS: vector & raster analysis, plugin development, PyQGIS scripting, and publication-quality map creation.",
+      "topics": [
+        "Vector & Raster Analysis",
+        "QGIS Plugins",
+        "PyQGIS Scripting",
+        "Map Design"
+      ],
+      "fee": 3499
+    },
+    {
+      "id": "rs",
+      "accent": "blue",
+      "level": "Intermediate",
+      "levelStyle": "adv",
+      "mode": "Online (Live)",
+      "cert": "Certificate",
+      "duration": "6 Weeks",
+      "title": "Remote Sensing — Principles & Applications",
+      "desc": "In-depth remote sensing course covering electromagnetic spectrum, image classification, multi-sensor analysis using Sentinel & Landsat data, and change detection.",
+      "topics": [
+        "EM Spectrum & Sensors",
+        "Image Classification",
+        "Sentinel & Landsat",
+        "Change Detection"
+      ],
+      "fee": 4999
+    },
+    {
+      "id": "gisbasics",
+      "accent": "",
+      "level": "Beginner",
+      "levelStyle": "beg",
+      "mode": "Online (Live + Recorded)",
+      "cert": "Certificate",
+      "duration": "4 Weeks",
+      "title": "GIS Basics — Foundation Course",
+      "desc": "Perfect starting point for beginners. Learn coordinate systems, spatial data types, basic map analysis, and hands-on GIS workflow using free tools.",
+      "topics": [
+        "Coordinate Systems",
+        "Vector & Raster Basics",
+        "Basic Spatial Analysis",
+        "Map Creation"
+      ],
+      "fee": 2999
+    },
+    {
+      "id": "spatial",
+      "accent": "gold",
+      "level": "Advanced",
+      "levelStyle": "spec",
+      "mode": "Online (Live)",
+      "cert": "Certificate",
+      "duration": "7 Weeks",
+      "title": "Spatial Data Analysis with Python",
+      "desc": "Advanced geospatial programming using Python — GeoPandas, Rasterio, Shapely, Folium, and integration with Google Earth Engine Python API for data-driven spatial projects.",
+      "topics": [
+        "GeoPandas & Shapely",
+        "Rasterio",
+        "Folium / Visualisation",
+        "GEE Python API"
+      ],
+      "fee": 5499
+    },
+    {
+      "id": "envurban",
+      "accent": "red",
+      "level": "Intermediate",
+      "levelStyle": "adv",
+      "mode": "Hybrid",
+      "cert": "Certificate",
+      "duration": "6 Weeks",
+      "title": "Environmental & Urban Spatial Analysis",
+      "desc": "Applied geospatial techniques for environmental monitoring, urban growth modeling, heat island mapping, LULC change analysis using QGIS and Python.",
+      "topics": [
+        "Urban Heat Islands",
+        "LULC Classification",
+        "Flood Risk Mapping",
+        "Environmental Monitoring"
+      ],
+      "fee": 4799
+    }
+  ],
+  "services": [
+    [
+      "Remote Sensing & Geospatial Research",
+      "Advanced Earth observation using multi-spectral, hyperspectral, and SAR satellite data for land use mapping, vegetation analysis, and change detection."
+    ],
+    [
+      "GIS Consultancy Services",
+      "Expert Geographic Information System consultancy for infrastructure planning, resource management, cadastral mapping, and decision-support applications."
+    ],
+    [
+      "Spatial Data Analytics",
+      "Data-driven spatial analysis using geostatistical modeling, machine learning, and cloud-based platforms to extract insights from complex geospatial datasets."
+    ],
+    [
+      "Environmental & Urban Analysis",
+      "Environmental monitoring, land degradation assessment, urban heat island studies, flood risk mapping, and green space analysis for sustainable planning."
+    ],
+    [
+      "Satellite Data Processing",
+      "End-to-end satellite image preprocessing, atmospheric correction, orthorectification, and classification using Sentinel, Landsat, MODIS, and commercial platforms."
+    ],
+    [
+      "Professional Geospatial Training",
+      "Structured certification programs in GIS, Remote Sensing, and Google Earth Engine — from beginner workshops to advanced courses for professionals."
+    ]
+  ]
+}

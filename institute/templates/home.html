@@ -1,0 +1,12 @@
+{% extends 'base.html' %}{% block main %}
+<section class="hero"><div class="wrap split"><div>
+<small><i></i> Geospatial Institute & GIS Consultancy</small>
+<h1>{% if hero.title == 'Mapping the World with Precision & Data' %}Mapping the<br>World with<br><em>Precision & Data</em>{% else %}{{ hero.title|default:'GeoNova Analytics LLP' }}{% endif %}</h1>
+<p>{{ hero.body }}</p>
+<div class="actions"><a class="btn" href="/courses/">Explore courses <span>→</span></a><a class="btn line" href="/consultancy/">GIS consultancy <span>→</span></a></div>
+</div><div class="earth"><img fetchpriority="high" src="/static/earth.webp" width="1450" height="1450" alt="Dotted globe centered over India"></div></div></section>
+<section class="wrap section"><small>Geospatial training</small><div class="row"><h2>Featured courses</h2><a href="/courses/">View all courses →</a></div>
+{% include 'cards.html' %}</section>
+<section class="band"><div class="wrap section"><small>Consultancy</small><div class="row"><h2>Our core services</h2><a href="/services/">All services →</a></div><div class="grid">{% for i in services %}<article><small>0{{ forloop.counter }} / GIS</small><h3>{{ i.title }}</h3><p>{{ i.body }}</p><a href="/contact/?topic={{ i.title|urlencode }}">Discuss a project →</a></article>{% endfor %}</div></div></section>
+{% if news %}<section class="wrap section"><h2>Notices</h2>{% for i in news %}<p><a href="/notices/">{{ i.title }}</a> · {{ i.date }}</p>{% endfor %}</section>{% endif %}
+{% endblock %}

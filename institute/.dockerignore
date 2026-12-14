@@ -1,0 +1,7 @@
+.env
+.git
+db.sqlite3*
+private/
+**/__pycache__/
+*.dump
+staticfiles/

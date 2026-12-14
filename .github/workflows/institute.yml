@@ -1,0 +1,66 @@
+name: Institute
+on:
+  push:
+    paths: ['institute/**', '.github/workflows/institute.yml']
+  pull_request:
+    paths: ['institute/**', '.github/workflows/institute.yml']
+  workflow_dispatch:
+    inputs:
+      deploy:
+        type: boolean
+        description: Deploy tested revision to configured production host
+        default: false
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: institute
+    services:
+      postgres:
+        image: postgis/postgis:16-3.5
+        env:
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: geonova
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 15
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: postgres
+      PGPASSWORD: ci-only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt playwright && python -m playwright install --with-deps chromium
+      - run: python manage.py makemigrations --check && python manage.py migrate && python manage.py seed && python manage.py collectstatic --noinput
+      - run: BROWSER_TESTS=1 python manage.py test
+      - run: docker compose config --quiet && docker build -t geonova-institute:ci .
+        env:
+          SECRET_KEY: ci-only
+          DOMAIN: example.org
+          SMTP_PASSWORD: ci-only
+          DB_ADMIN_PASSWORD: ci-only
+  deploy:
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy && github.ref == 'refs/heads/main'
+    needs: verify
+    environment: production
+    runs-on: ubuntu-latest
+    concurrency: institute-production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Release tracked files
+        env:
+          KEY: ${{ secrets.DEPLOY_KEY }}
+          HOST: ${{ secrets.DEPLOY_DESTINATION }}
+          KNOWN: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          umask 077
+          printf '%s\n' "$KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
+          git archive HEAD:institute | ssh -o BatchMode=yes "$HOST" "set -eu; cd /opt/geonova; mkdir -p releases/$GITHUB_SHA; cd releases/$GITHUB_SHA; tar xf -; ln -sfn ../../.env .env; docker compose up --build -d; docker compose exec -T web python manage.py check --deploy; for i in \$(seq 1 30); do if [ \"\$(docker inspect -f '{{.State.Health.Status}}' \$(docker compose ps -q web))\" = healthy ]; then exit 0; fi; sleep 5; done; exit 1"

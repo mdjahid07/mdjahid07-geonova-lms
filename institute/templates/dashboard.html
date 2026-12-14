@@ -1,0 +1,12 @@
+{% extends 'base.html' %}{% block body %}
+<div class="actions">{{ user.username }} <a href="/courses/">Find courses</a>{% if user.is_staff %}<a href="/admin/">Administration</a><a href="/reports/">Reports</a>{% endif %}
+<form method="post" action="/logout/">{% csrf_token %}<button class="line">Sign out</button></form></div>
+{% if teaching %}<h2>Instructor dashboard</h2>{% for c in teaching %}<p><a href="/teach/{{ c.pk }}/">{{ c.title }} →</a></p>{% endfor %}{% endif %}
+<h2>My applications & learning</h2><div class="stack">{% for a in apps %}
+<article><small>GN-{{ a.pk }} / {{ a.status }}</small><h3>{{ a.course }}</h3><p>{{ a.feedback }}</p>
+{% if a.document %}<a href="/download/document/{{ a.pk }}/">My document</a>{% endif %}
+{% if a.enrolled %}<p>Student ID {{ a.number }} · {{ a.progress }}% complete</p><a class="btn" href="/learn/{{ a.pk }}/">Open classroom →</a>
+{% if a.certificate and not a.certificate.revoked %}<a href="/verify/{{ a.certificate.code }}/">Certificate →</a>{% endif %}{% endif %}
+{% if a.paid %}<a href="/invoice/{{ a.pk }}/">{% if a.refunded %}Refund record{% else %}Receipt{% endif %}</a>{% elif a.status == 'Approved' and a.fee %}<a href="/invoice/{{ a.pk }}/">View invoice & pay →</a>{% endif %}
+</article>{% empty %}<p>No applications yet. <a href="/courses/">Choose a course</a> to start.</p>{% endfor %}</div>
+{% for i in news %}<p><a href="/notices/">{{ i.title }}</a></p>{% endfor %}{% endblock %}

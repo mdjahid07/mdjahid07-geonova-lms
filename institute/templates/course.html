@@ -1,0 +1,4 @@
+{% extends 'base.html' %}{% block main %}<div class="wrap section narrow"><small>{{ course.level }} / {{ course.duration }}</small><h1>{{ course.title }}</h1>
+<p>{{ course.description }}</p><article><h3>What you’ll study</h3><p>{{ course.topics }}</p><hr><b>{{ course.mode }} · ₹{{ course.fee }}</b></article>
+{% if course.accepting %}<p>Verify your email, apply online and track the decision in your dashboard. Pay after approval.</p><a class="btn" href="/apply/{{ course.pk }}/">Apply for admission →</a>
+{% else %}<p>Applications are currently closed.</p><a class="btn" href="/contact/?topic={{ course.title|urlencode }}">Ask about the next batch →</a>{% endif %}</div>{% endblock %}

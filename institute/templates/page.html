@@ -1,0 +1,6 @@
+{% extends 'base.html' %}{% block body %}
+{% if note %}<p>{{ note }}</p>{% else %}
+<div class="{% if title == 'Services' %}grid{% else %}stack{% endif %}">
+{% for i in items %}<article>{% if title == 'Notices' %}<small>{{ i.date }}</small>{% endif %}<h3>{{ i.title }}</h3>{{ i.body|linebreaks }}{% if i.latitude != None %}<a href="/api/v1/projects.geojson">Project locations · GeoJSON</a>{% endif %}{% if title == 'Services' %}<a href="/contact/?topic={{ i.title|urlencode }}">Enquire →</a>{% endif %}</article>
+{% empty %}<p>{% if title == 'Careers' %}There are no published openings right now.{% elif title == 'Projects' %}No public case studies are available. Contact us to discuss your project requirements.{% else %}No updates have been published yet.{% endif %}</p>{% endfor %}</div>
+<a class="btn" href="/contact/?topic={{ title|urlencode }}">Contact us →</a>{% endif %}{% endblock %}

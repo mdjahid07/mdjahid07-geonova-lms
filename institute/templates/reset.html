@@ -1,0 +1,1 @@
+{% extends 'form.html' %}{% block heading %}Reset password{% endblock %}{% block fields %}{% if form %}<form method="post">{% csrf_token %}{{ form.as_div }}<button>Continue</button></form>{% else %}<a href="/reset/">Request a fresh link</a>{% endif %}{% endblock %}

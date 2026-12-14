@@ -1,0 +1,4 @@
+{% extends 'base.html' %}{% block body %}<p>{{ app.course }} · ₹{{ app.fee }}</p>
+<form id="payment" action="/confirm/{{ app.pk }}/" method="post">{% csrf_token %}<input type="hidden" name="razorpay_payment_id"><input type="hidden" name="razorpay_signature"></form>
+<button id="pay" data-key="{{ key }}" data-order="{{ app.order }}">Open Razorpay</button><p role="status" id="result"></p>
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>{% endblock %}

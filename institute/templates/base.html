@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% firstof course.title title "Account" %} | GeoNova Analytics LLP</title>
+<meta name="description" content="{{ course.description|default:'Explore GIS training, remote sensing, spatial analysis and geospatial consultancy with GeoNova Analytics LLP.' }}">
+{% if request.user.is_authenticated or cert %}<meta name="robots" content="noindex,nofollow">{% endif %}
+<link rel="stylesheet" href="/static/site.css"><script defer src="/static/site.js"></script></head>
+<body><a class="skip" href="#main">Skip to content</a>
+<header><div class="wrap bar">
+<a href="/" class="brand"><img src="/static/logo.webp" alt="GeoNova Analytics LLP" width="148" height="54"></a>
+<nav aria-label="Primary" id="nav"><a href="/">Home</a><a href="/about/">About</a><a href="/services/">Services</a><a href="/courses/">Courses</a><a href="/notices/">Notices</a><a href="/contact/">Contact</a></nav>
+<a class="btn line" href="{% if user.is_authenticated %}/dashboard/{% else %}/login/{% endif %}">{% if user.is_authenticated %}Dashboard{% else %}Sign in{% endif %} <span>→</span></a>
+<button id="menu" aria-controls="nav" aria-expanded="false">Menu</button></div></header>
+<main id="main">
+{% for m in messages %}<p role="status" class="wrap alert">{{ m }}</p>{% endfor %}
+{% block main %}<div class="wrap section"><small>GeoNova / Institute</small><h1>{{ title }}</h1>{% block body %}{% endblock %}</div>{% endblock %}
+</main>
+<footer><div class="wrap"><div class="grid">
+<div><b>GeoNova Analytics LLP</b><p>Geospatial Institute & GIS Consultancy</p><a href="mailto:geonovaanalytics@gmail.com">geonovaanalytics@gmail.com</a></div>
+<div><a href="/consultancy/">GIS Consultancy</a><a href="/projects/">Projects</a><a href="/careers/">Careers</a></div>
+<div><a href="/courses/">Courses & admissions</a><a href="/dashboard/">Learning portal</a><a href="/privacy/">Privacy notice</a></div>
+</div><hr>© {% now "Y" %} GeoNova Analytics LLP</div></footer></body></html>

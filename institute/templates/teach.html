@@ -1,0 +1,6 @@
+{% extends 'base.html' %}{% block body %}
+<a class="btn" href="/teach/{{ course.pk }}/new/">Add activity</a>
+{% for u in units %}<p>{{ u.kind }} · {{ u.published|yesno:'Published,Draft' }} · <a href="/teach/{{ course.pk }}/{{ u.pk }}/">{{ u.title }}</a></p>{% endfor %}
+<h2>Students</h2>{% for a in apps %}<article><div class="row"><b>{{ a.name }} · {{ a.number }} · {{ a.progress }}%</b><a href="/attendance/{{ a.pk }}/">Attendance</a>
+{% if a.certificate %}{{ a.certificate.revoked|yesno:'Revoked,Issued' }}{% elif a.progress == 100 %}<form action="/issue/{{ a.pk }}/" method="post">{% csrf_token %}<button>Issue certificate</button></form>{% endif %}</div></article>{% empty %}<p>No active students.</p>{% endfor %}
+<h2>Assessment queue</h2>{% for w in works %}<p><a href="/grade/{{ w.pk }}/">{{ w.application.name }} · {{ w.unit }} · {{ w.score|default_if_none:'Grade now' }}</a></p>{% empty %}No submissions yet.{% endfor %}{% endblock %}

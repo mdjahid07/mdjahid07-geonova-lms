@@ -1,0 +1,5 @@
+<div class="grid">{% for c in courses %}<article class="card">
+<div class="row"><small>{{ c.level }}</small><span>{{ c.duration }}</span></div>
+<h3><a href="/courses/{{ c.pk }}/">{{ c.title }}</a></h3>
+<p>{{ c.description }}</p><div class="row bottom"><b>₹{{ c.fee }}</b><a href="/courses/{{ c.pk }}/">Course details →</a></div>
+</article>{% empty %}<p>No matching courses. <a href="/contact/">Ask about training</a></p>{% endfor %}</div>

@@ -1,0 +1,1 @@
+{% extends 'base.html' %}{% block body %}<article class="cert"><small>GeoNova Analytics LLP</small><h2>Certificate of completion</h2><p>Awarded to</p><h2>{{ cert.application.name }}</h2><h3>{{ cert.application.course }}</h3><p>{{ cert.issued }} · {{ cert.code }}</p><p>{{ request.build_absolute_uri }}</p></article><button data-print>Print or save PDF</button>{% endblock %}

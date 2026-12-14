@@ -1,0 +1,8 @@
+{% extends 'base.html' %}{% block body %}
+<p><progress aria-label="Course completion" value="{{ progress }}" max="100"></progress> {{ progress }}% complete · Complete lessons and earn 50/100 on each assessment.</p>
+<div class="stack">{% for u in units %}<article><small>{{ u.kind }} {% if u.deadline %} / Due {{ u.deadline }} IST{% endif %}</small><h3>{{ u.title }}</h3>{{ u.instruction|linebreaks }}
+{% if u.video %}<video controls preload="metadata" src="{{ u.video }}"></video><a href="{{ u.video }}">Open video</a>{% endif %}
+{% if u.resource %}<p><a href="{{ u.resource }}">Course material →</a></p>{% endif %}
+{% if u.work %}<b>Submitted · {{ u.work.score|default_if_none:'Awaiting assessment' }}</b><p>{{ u.work.feedback }}</p>{% if u.work.file %}<a href="/download/work/{{ u.work.pk }}/">My PDF</a>{% endif %}
+{% else %}<a class="btn" href="/learn/{{ app.pk }}/{{ u.pk }}/">{% if u.kind == 'Lesson' %}Complete lesson{% else %}Submit work{% endif %}</a>{% endif %}</article>{% empty %}No activities published yet.{% endfor %}</div>
+<h2>Attendance</h2>{% for i in attendance %}<p>{{ i.date }} · {{ i.present|yesno:'Present,Absent' }}</p>{% empty %}No records yet.{% endfor %}{% endblock %}

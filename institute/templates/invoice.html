@@ -1,0 +1,5 @@
+{% extends 'base.html' %}{% block body %}<article>
+<b>GeoNova Analytics LLP · GN-{{ app.pk }} · {{ app.created|date }}</b><p>{{ app.name }} · {{ app.student.email }}</p><p>{{ app.course }}</p>
+<h2>INR {{ app.fee }}</h2>
+{% if app.paid %}{{ app.refunded|yesno:'Fully refunded,Paid' }} · {{ app.paid }} IST · {{ app.payment }}
+{% elif enabled %}<form method="post" action="/checkout/{{ app.pk }}/">{% csrf_token %}<button>Pay via Razorpay →</button></form>{% else %}Online payment is unavailable. <a href="/contact/">Contact admissions</a>{% endif %}</article><button data-print>Print or save PDF</button>{% endblock %}

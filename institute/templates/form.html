@@ -1,0 +1,7 @@
+{% extends 'base.html' %}{% block main %}<div class="wrap section form">
+<small>GeoNova / Institute</small><h1>{% block heading %}{{ title }}{% endblock %}</h1>
+{% if note %}{{ note|linebreaks }}{% endif %}{% if work.file %}<a href="/download/work/{{ work.pk }}/">Download submission</a>{% endif %}
+{% block fields %}<form method="post" enctype="multipart/form-data">{% csrf_token %}{{ form.as_div }}
+<button>{{ button }}</button></form>{% endblock %}
+{% for i in records %}<p>{{ i.date }} · {{ i.present|yesno:'Present,Absent' }}</p>{% endfor %}
+<p><a href="/privacy/">Privacy notice</a></p></div>{% endblock %}
